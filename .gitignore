@@ -5,3 +5,4 @@ CLAUDE.md
 .pytest_cache/
 .ruff_cache/
 .DS_Store
+PLAN.md
