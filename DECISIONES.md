@@ -14,6 +14,8 @@ completo (frases, herramientas, documentos, estado y grafo) está en `DISEÑO.md
 | D6 | `tiempo_en_destino` devuelve un dict y recorta la previsión con un aviso | 0.2 | vigente |
 | D7 | Las ciudades no son palabras clave del RAG | 0.2 | vigente |
 | D8 | Sin fechas relativas ("mañana") en la extracción | 0.2 | ⭐ mejora pendiente |
+| D9 | Las reservas falsas tienen fechas relativas a hoy | 0.2 | vigente |
+| D10 | Todos los recursos de Azure en France Central | 0 | vigente |
 
 ---
 
@@ -126,8 +128,8 @@ comprueba el cuarto turno de la conversación de Marta (5.2).
 **Descartado.**
 - Frase 3 a `reserva`: el agente confirmaría la reserva en lugar de explicar
   cómo cancelarla.
-- Frase 9 a `rag`: también acabaría en "no lo sé" gracias al umbral, pero
-  con una consulta a Neon de más.
+- Frase 9 a `rag`: con un buen umbral (6.3) también debería acabar en
+  "no lo sé", pero con una consulta a Neon de más.
 
 **Consecuencias.** El orden de las reglas importa y queda fijado por los
 tests de las frases 2, 3 y 9 en `test_router.py` (2.1).
@@ -233,3 +235,61 @@ conversación de Marta, donde las fechas salen de `ultima_reserva`.
 **Consecuencias.** "¿Qué tiempo hará mañana en Bilbao?" no encuentra fechas,
 y el nodo `tiempo` pide al huésped que las indique. Si sobra tiempo, se
 añade con sus tests.
+
+---
+
+## D9 · Las reservas falsas tienen fechas relativas a hoy
+
+- **Fase:** 0.2 · **Estado:** vigente
+
+**Contexto.** `tiempo_en_destino` solo tiene previsión desde hoy hasta
+hoy + 15. La conversación de Marta tiene que funcionar el día que se
+ejecute: en la CI, en la demo del 12 de enero y en producción.
+
+**Decisión.** Las fechas de entrada y salida de cada reserva se guardan como
+"hoy + N días" y se calculan **en cada llamada** a `consultar_reserva`. Cada
+reserva tiene un N elegido para probar un caso (tabla de `DISEÑO.md`): toda
+la estancia con previsión (4821), previsión parcial (2468) y fuera de rango (9001).
+
+**Motivo.** Así cada reserva sigue probando su caso cualquier día del año.
+
+**Descartado.**
+- Fechas fijas: en dos semanas estarían en el pasado y la conversación de
+  Marta, la demo y la CI fallarían.
+- Calcularlas una sola vez al arrancar el servidor: en Azure el contenedor
+  puede estar encendido varios días, y las fechas se irían quedando atrás.
+
+**Consecuencias.** Los tests no pueden comparar con una fecha escrita a mano:
+calculan la fecha esperada con `date.today() + timedelta(days=N)` o fijan
+"hoy" con `monkeypatch` (1.2).
+
+---
+
+## D10 · Todos los recursos de Azure en France Central
+
+- **Fase:** 0 (riesgos de la semana 1) · **Estado:** vigente
+
+**Contexto.** La suscripción de Azure for Students tiene una directiva de
+regiones permitidas: Sweden Central, la que usa el profesor, está bloqueada,
+y France Central está permitida. El despliegue de `gpt-4.1-mini` (Global
+Standard) se comprobó en France Central el 13-12-2026.
+
+**Decisión.** Todo en `francecentral`: el grupo de recursos, el registro de
+imágenes, las Container Apps y Azure OpenAI.
+
+**Motivo.** Es una región permitida y tiene el modelo. Si el agente y el
+modelo están en la misma región, hay menos latencia, y los scripts solo
+tienen una región que configurar.
+
+**Descartado.**
+- Sweden Central: bloqueada por la directiva.
+- Azure OpenAI en una región y el resto en otra: más latencia en cada
+  respuesta y dos regiones que vigilar.
+
+**Consecuencias.**
+- Hay que adaptar `desplegar.sh` y los demás scripts del profesor (9.1).
+- El tipo de despliegue Global Standard puede procesar las peticiones en
+  cualquier región de Azure, aunque el recurso esté en Francia. Para
+  garantizar que los datos no salen de la UE habría que usar el tipo Data
+  Zone Standard (UE). Es un punto que se menciona en el README (10.1),
+  junto a los datos personales de la fase 5.
