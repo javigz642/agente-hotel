@@ -1,0 +1,6 @@
+pycache__/
+.venv
+.env
+CLAUDE.md
+.pytest_cache/
+.ruff_cache/
