@@ -1,0 +1,4 @@
+# Lo que necesitas para DESARROLLAR: lo de producción + tests + linter. Nunca entra en la imagen Docker.
+-r requirements.txt
+pytest>=8
+ruff>=0.6

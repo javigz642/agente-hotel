@@ -1,0 +1,5 @@
+# Lo que el servidor necesita para FUNCIONAR (lo que instalará la imagen Docker en la fase 8).
+# Rango ">=probada,<siguiente mayor": acepta arreglos, pero no un cambio de versión mayor que rompa el código
+# (de mcp 1.x a 2.x la clase FastMCP pasó a llamarse MCPServer).
+mcp[cli]>=2.3,<3
+httpx>=0.28,<1
