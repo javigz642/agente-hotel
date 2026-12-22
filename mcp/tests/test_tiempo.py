@@ -12,11 +12,7 @@ CLIENTE_ORIGINAL = httpx.AsyncClient
 def usar_api_falsa(monkeypatch, responder):
     """Hace que server.py use una API falsa."""
     transporte = httpx.MockTransport(responder)
-    monkeypatch.setattr(
-        server.httpx,
-        "AsyncClient",
-        lambda **kw: CLIENTE_ORIGINAL(transport=transporte, **kw)
-    )
+    monkeypatch.setattr(server.httpx, "AsyncClient", lambda **kw: CLIENTE_ORIGINAL(transport=transporte, **kw))
 
 
 def test_ciudad_no_encontrada(monkeypatch):
@@ -29,11 +25,7 @@ def test_ciudad_no_encontrada(monkeypatch):
     usar_api_falsa(monkeypatch, responder)
 
     resultado = asyncio.run(
-        server.tiempo_en_destino(
-            ciudad="Xyzzyville",
-            desde=date.today().isoformat(),
-            hasta=date.today().isoformat()
-        )
+        server.tiempo_en_destino(ciudad="Xyzzyville", desde=date.today().isoformat(), hasta=date.today().isoformat())
     )
 
     assert resultado == {"error": "No encuentro la ciudad Xyzzyville"}
@@ -55,17 +47,11 @@ def test_fuera_de_rango_no_llama_a_la_api(monkeypatch):
     limite = hoy + timedelta(days=15)
 
     resultado = asyncio.run(
-        server.tiempo_en_destino(
-            ciudad="Sevilla",
-            desde=desde.isoformat(),
-            hasta=hasta.isoformat()
-        )
+        server.tiempo_en_destino(ciudad="Sevilla", desde=desde.isoformat(), hasta=hasta.isoformat())
     )
 
     assert len(peticiones) == 0  # primero lo que promete el nombre del test
-    assert resultado == {
-        "error": f"Solo hay previsión desde hoy hasta el {limite.isoformat()}"
-    }
+    assert resultado == {"error": f"Solo hay previsión desde hoy hasta el {limite.isoformat()}"}
 
 
 @pytest.mark.parametrize(
@@ -77,13 +63,7 @@ def test_fuera_de_rango_no_llama_a_la_api(monkeypatch):
     ],
 )
 def test_argumentos_invalidos(ciudad, desde, hasta):
-    resultado = asyncio.run(
-        server.tiempo_en_destino(
-            ciudad=ciudad,
-            desde=desde,
-            hasta=hasta
-        )
-    )
+    resultado = asyncio.run(server.tiempo_en_destino(ciudad=ciudad, desde=desde, hasta=hasta))
 
     # Texto literal de DISEÑO.md (no server.ERROR_ARGUMENTOS: el test compararía la tool consigo misma)
     assert resultado == {
@@ -130,13 +110,18 @@ def api_open_meteo_falsa(peticiones):
         inicio = date.fromisoformat(peticion.url.params["start_date"])
         fin = date.fromisoformat(peticion.url.params["end_date"])
         n = (fin - inicio).days + 1  # las dos fechas incluidas
-        return httpx.Response(200, json={"daily": {  # columnas, como la API real
-            "time": [(inicio + timedelta(days=i)).isoformat() for i in range(n)],
-            "temperature_2m_max": [17.4] * n,
-            "temperature_2m_min": [7.6] * n,
-            "precipitation_probability_max": [10] * n,
-            "weather_code": [42] + [2] * (n - 1),
-        }})
+        return httpx.Response(
+            200,
+            json={
+                "daily": {  # columnas, como la API real
+                    "time": [(inicio + timedelta(days=i)).isoformat() for i in range(n)],
+                    "temperature_2m_max": [17.4] * n,
+                    "temperature_2m_min": [7.6] * n,
+                    "precipitation_probability_max": [10] * n,
+                    "weather_code": [42] + [2] * (n - 1),
+                }
+            },
+        )
 
     return responder
 
@@ -170,9 +155,11 @@ def test_caso_intermedio_recorta_y_avisa(monkeypatch):
     hoy = date.today()
     limite = hoy + timedelta(days=15)
 
-    resultado = asyncio.run(server.tiempo_en_destino(
-        "Sevilla", (hoy + timedelta(days=13)).isoformat(), (hoy + timedelta(days=20)).isoformat()
-    ))
+    resultado = asyncio.run(
+        server.tiempo_en_destino(
+            "Sevilla", (hoy + timedelta(days=13)).isoformat(), (hoy + timedelta(days=20)).isoformat()
+        )
+    )
 
     # Al forecast le llega el rango ya recortado: si le llegara hoy + 20, la API real daría un 400
     assert peticiones[1].url.params["end_date"] == limite.isoformat()
