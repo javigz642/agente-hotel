@@ -55,7 +55,7 @@ Las ciudades tienen que coincidir con las de `hoteles.txt` (sección 3).
     `cielo` sale de traducir el `weather_code` de Open-Meteo a texto.
 - **Rango válido:** de hoy a hoy + 15 (la previsión de Open-Meteo llega a 16 días). Se valida **en el servidor, antes de llamar a la API**.
 - **Errores** (siempre `{"error": "mensaje útil"}`, nunca una excepción):
-    1. **Argumentos inválidos:** ciudad vacía, fecha que no es `YYYY-MM-DD` o `hasta` anterior a `desde` → "Las fechas deben tener el formato AAAA-MM-DD y 'hasta' no puede ser anterior a 'desde'"
+    1. **Argumentos inválidos:** ciudad vacía, fecha que no es `YYYY-MM-DD` o `hasta` anterior a `desde` → "Indica una ciudad y fechas con el formato AAAA-MM-DD; 'hasta' no puede ser anterior a 'desde'"
     2. **Ciudad no encontrada:** el geocoding no devuelve `results` → "No encuentro la ciudad X"
     3. **Fuera de rango:** `desde` en el pasado o más allá de hoy + 15 → "Solo hay previsión desde hoy hasta el AAAA-MM-DD"
     4. **API caída:** tiempo de espera agotado o error HTTP → "El servicio del tiempo no responde ahora mismo; inténtalo más tarde"
