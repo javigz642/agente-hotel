@@ -42,5 +42,23 @@ def poner_fechas(reserva: dict) -> dict:
             "fecha_salida": fecha_salida.isoformat(),
             "precio_total_eur": reserva["precio_total_eur"]}
 
+@mcp.tool()
+def consultar_reserva(numero: str) -> dict:
+    """Devuelve el titular, el estado (confirmada o cancelada), el hotel, la ciudad, las fechas de entrada
+    y salida (YYYY-MM-DD) y el precio total en euros de una reserva.
+
+    Args:
+        numero: número de reserva de 4 cifras, por ejemplo "4821"
+    """
+    numero_normalizado = numero.strip().lstrip("#")
+    if not (numero_normalizado.isdigit() and len(numero_normalizado) == 4):
+        return {"error": "El número de reserva debe tener 4 cifras, por ejemplo 4821"}
+
+    reserva = RESERVAS.get(numero_normalizado)
+    if reserva is None:
+        return {"error": f"No existe la reserva {numero_normalizado}"}
+
+    return poner_fechas(reserva)
+
 if __name__ == "__main__":
     mcp.run()
