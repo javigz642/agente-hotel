@@ -1,9 +1,13 @@
 # Imports en tres grupos separados por una línea en blanco: librería estándar, externas y propios
+import os
+import sys
 import time
 from datetime import date, timedelta
 
 import httpx
 from mcp.server.mcpserver import MCPServer
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
 import logs
 
@@ -308,5 +312,31 @@ async def tiempo_en_destino(ciudad: str, desde: str, hasta: str) -> dict:
     return resultado
 
 
+# ---- Health check (tarea 1.5): una ruta HTTP normal, no MCP; solo existe en modo HTTP ----
+@mcp.custom_route("/salud", methods=["GET"])
+async def salud(request: Request) -> JSONResponse:
+    """Health check: lo que consulta la sonda de Azure (o el navegador) para saber si el servidor responde."""
+    # Nombre y tools salen del propio servidor: si se añade una tool, /salud no se queda desfasado
+    tools = [tool.name for tool in await mcp.list_tools()]
+    return JSONResponse({"estado": "ok", "servidor": mcp.name, "tools": tools})
+
+
 if __name__ == "__main__":
-    mcp.run()
+    # El mismo código en los dos sitios; solo cambia la configuración (variable de entorno):
+    # en local (Claude Code, tests), stdio; en la nube (Docker), HTTP, porque el cliente está en otra máquina.
+    # "or" y no un valor por defecto en get(): así una variable vacía (MCP_TRANSPORT=) también cuenta como stdio.
+    # strip() y lower() perdonan las erratas inofensivas: "HTTP" o "http " son http.
+    valor = os.environ.get("MCP_TRANSPORT") or "stdio"
+    transporte = valor.strip().lower()
+    if transporte not in ("stdio", "http"):
+        # Fail fast: un error de configuración tiene que romper el arranque. Si cayera en stdio en silencio, en el
+        # contenedor leería EOF, saldría con código 0 y la nube lo reiniciaría en bucle sin decir por qué.
+        log.error("transporte_invalido", extra={"campos": {"valor": valor, "validos": ["stdio", "http"]}})
+        sys.exit(2)  # 2 = error de uso o configuración (la misma convención que argparse); 1 = error en ejecución
+    log.info("arranque", extra={"campos": {"transporte": transporte}})
+    if transporte == "http":
+        # 0.0.0.0 = escuchar en todas las interfaces: obligatorio dentro de un contenedor (con 127.0.0.1 solo se oiría
+        # a sí mismo). Quién puede entrar no lo decide el código, sino el cortafuegos de la nube.
+        mcp.run("streamable-http", host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))  # noqa: S104
+    else:
+        mcp.run()

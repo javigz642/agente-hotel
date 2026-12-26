@@ -3,3 +3,5 @@
 # (de mcp 1.x a 2.x la clase FastMCP pasó a llamarse MCPServer).
 mcp[cli]>=2.3,<3
 httpx>=0.28,<1
+# Ya llega como dependencia de mcp, pero server.py la importa directamente (/salud): se declara lo que se importa
+starlette>=1.0,<2

@@ -16,6 +16,7 @@ completo (frases, herramientas, documentos, estado y grafo) está en `DISEÑO.md
 | D8 | Sin fechas relativas ("mañana") en la extracción | 0.2 | ⭐ mejora pendiente |
 | D9 | Las reservas falsas tienen fechas relativas a hoy | 0.2 | vigente |
 | D10 | Todos los recursos de Azure en France Central | 0 | vigente |
+| D11 | Un solo servidor MCP con los dos transportes, elegidos por variable de entorno | 1.5 | vigente |
 
 ---
 
@@ -293,3 +294,54 @@ tienen una región que configurar.
   garantizar que los datos no salen de la UE habría que usar el tipo Data
   Zone Standard (UE). Es un punto que se menciona en el README (10.1),
   junto a los datos personales de la fase 5.
+
+---
+
+## D11 · Un solo servidor MCP con los dos transportes, elegidos por variable de entorno
+
+- **Fase:** 1 (tarea 1.5) · **Estado:** vigente
+
+**Contexto.** El servidor MCP tiene dos clientes. En local, Claude Code y
+el agente lo arrancan como proceso hijo y hablan por stdio. En Azure
+(fase 9), el agente y el servidor van en contenedores distintos y ninguno
+puede arrancar al otro, así que hablan por Streamable HTTP. Las tools y
+los mensajes JSON-RPC son los mismos: solo cambia el transporte.
+
+**Decisión.** Un solo `server.py`. Al arrancar lee `MCP_TRANSPORT`: con
+`http` sirve por Streamable HTTP en `0.0.0.0` y en el puerto de `PORT`
+(8000 por defecto); con `stdio`, o si la variable no existe o está vacía,
+usa stdio. El valor se normaliza (`strip().lower()`), así que `HTTP` también
+vale. Cualquier otro valor (`htpp`, `web`) detiene el arranque con el log
+`transporte_invalido` y el código de salida 2. El log `arranque` registra
+qué transporte se ha elegido.
+
+**Motivo.** El código que se prueba en local es el mismo que se despliega,
+y solo cambia la configuración (la regla de *12-factor*: la configuración
+va en el entorno). Por defecto se usa stdio, así que Claude Code, el MCP
+Inspector y los tests siguen funcionando sin configurar nada. Un valor
+desconocido falla al arrancar (*fail fast*) porque, si cayera en stdio, en
+un contenedor leería EOF, saldría con código 0 y la nube lo reiniciaría en
+bucle sin ningún error que explique por qué.
+
+**Descartado.**
+- Dos ficheros, uno por transporte: duplican el arranque, y un cambio en
+  uno puede olvidarse en el otro.
+- Un argumento de línea de comandos (`--http`): funciona igual, pero en
+  Azure Container Apps y en Docker la configuración se pasa con variables
+  de entorno, igual que `PORT`.
+- Solo HTTP, también en local: obligaría a arrancar el servidor a mano
+  antes de usar Claude Code o el agente.
+- Tratar cualquier valor distinto de `http` como stdio (la versión del
+  profesor): una errata en la configuración de Azure no daría ningún
+  error, solo un contenedor que se reinicia.
+
+**Consecuencias.**
+- La imagen Docker del servidor (8.3) tiene que fijar `MCP_TRANSPORT=http`.
+  Si no, el contenedor arranca en stdio y no escucha en ningún puerto.
+- `0.0.0.0` es obligatorio dentro de un contenedor; ruff lo marca (S104)
+  y se justifica con `# noqa: S104`. Quién puede entrar lo decide el
+  cortafuegos de Azure, no el código.
+- La ruta `/salud` solo existe en modo HTTP. Es la que usa la sonda de
+  Azure (9.2) y la que comprueba primero `cliente_http.py`.
+- Los tests llaman a las funciones directamente, así que no prueban
+  ningún transporte. HTTP se prueba a mano con `cliente_http.py`.
