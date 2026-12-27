@@ -1,0 +1,5 @@
+# Lo que el agente necesita para FUNCIONAR (lo que instalará la imagen Docker en la fase 8).
+# Regla: instala lo que usas. En la 2.1 el router solo usa la biblioteca estándar (re, typing),
+# así que de momento no hay nada. Irá creciendo con cada fase:
+#   2.3 langgraph · 2.4 langchain-ollama · 3.1 mcp · 4.1 langfuse · 5.1 checkpoint de Postgres · 6.2 RAG
+# Rango ">=probada,<siguiente mayor", como en mcp/requirements.txt.
