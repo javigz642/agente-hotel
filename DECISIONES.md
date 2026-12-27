@@ -17,6 +17,8 @@ completo (frases, herramientas, documentos, estado y grafo) está en `DISEÑO.md
 | D9 | Las reservas falsas tienen fechas relativas a hoy | 0.2 | vigente |
 | D10 | Todos los recursos de Azure en France Central | 0 | vigente |
 | D11 | Un solo servidor MCP con los dos transportes, elegidos por variable de entorno | 1.5 | vigente |
+| D12 | Orden y palabras clave del router | 2.1 | vigente |
+| D13 | Extracción: ciudad por lista cerrada, año de la fecha de fin y dos formas de fecha | 2.2 | vigente |
 
 ---
 
@@ -345,3 +347,115 @@ bucle sin ningún error que explique por qué.
   Azure (9.2) y la que comprueba primero `cliente_http.py`.
 - Los tests llaman a las funciones directamente, así que no prueban
   ningún transporte. HTTP se prueba a mano con `cliente_http.py`.
+
+---
+
+## D12 · Orden y palabras clave del router
+
+- **Fase:** 2 (tarea 2.1) · **Estado:** vigente
+
+**Contexto.** La D4 solo fijaba que la regla de cancelaciones va antes que
+el número de reserva. Al escribir `router.py` hacía falta el orden completo
+de las reglas, y `DISEÑO.md` no daba palabras clave para `tiempo` ni
+decía qué hacer con un número de 4 cifras.
+
+**Decisión.**
+- Orden de las reglas: `rag` > `tiempo` > `reserva` > `charla`. La primera
+  que encaja gana, y `charla` es lo que queda cuando no encaja ninguna.
+- `rag`: las "palabras del huésped" de la tabla 3 de `DISEÑO.md`, una tupla
+  por documento, escritas ya en minúsculas y sin tildes, porque se comparan
+  con el mensaje normalizado (`"direccion"`, no `"dirección"`).
+- `tiempo`: `tiempo`, `temperatura`, `prevision`, `calor`, `frio` y las
+  raíces `llov`, `lluv` y `lluev` (llover, lloverá, lluvia, llueve).
+- `reserva`: solo la palabra "reserva". Un número de 4 cifras no decide la
+  ruta.
+
+**Motivo.**
+- `rag` antes que `tiempo`: "tiempo" también significa duración. "¿Cuánto
+  tiempo antes puedo cancelar?" pide la política de cancelaciones.
+- `tiempo` antes que `reserva`: "¿Qué tiempo hará durante mi reserva?"
+  pregunta por el tiempo. El nodo `tiempo` saca la ciudad y las fechas de
+  `ultima_reserva`.
+- El número no decide: "¿Quién ganó el Mundial de 2010?" (frase 9) tiene 4
+  cifras. Para las frases 1 y 2 basta con la palabra "reserva".
+- Las raíces cubren las formas del verbo sin necesidad de una lista de
+  conjugaciones.
+
+**Descartado.**
+- Un número de 4 cifras como señal de `reserva`: la frase 9 iría a `reserva`.
+- "hora" como palabra clave: aparece en la 2 ("¿A qué hora tengo planeada mi
+  reserva?") y en la 8 ("¿A qué hora es el check-in?"), que van por rutas
+  distintas.
+- Una sola tupla con todas las palabras del RAG: funciona igual, pero con
+  una por documento se revisan fila a fila contra `DISEÑO.md`.
+
+**Consecuencias.**
+- Los tests de las frases 3 y 9 protegen el orden. Se comprobó con dos
+  mutaciones: con `reserva` antes que `rag` falla la 3, y si el número basta
+  para `reserva` falla la 9.
+- Un "4821" suelto va a `charla`. Pasa cuando el agente pide el número y el
+  huésped contesta solo con él. Se revisa en la 3.2, con el nodo `reserva`.
+- Las palabras de `tiempo` y el orden `rag` > `tiempo` > `reserva` no los
+  cubre ninguna de las 10 frases: solo los documentan los ejemplos del
+  docstring de `decidir`.
+
+---
+
+## D13 · Extracción: ciudad por lista cerrada, año de la fecha de fin y dos formas de fecha
+
+- **Fase:** 2 (tarea 2.2) · **Estado:** vigente
+
+**Contexto.** Los nodos necesitan sacar del mensaje el número de reserva,
+la ciudad, las fechas y el nombre. `tiempo_en_destino` pide fechas
+`AAAA-MM-DD` y una ciudad que encuentre el geocoding, pero el huésped no
+dice el año ("del 20 al 23 de diciembre") y escribe las ciudades a su
+manera ("bilbao").
+
+**Decisión.** Cuatro funciones en `router.py`, cada una devuelve el dato o
+`None`:
+- `numero_reserva`: el primer número de 4 cifras sueltas (`\b\d{4}\b`),
+  como `str`.
+- `ciudad`: una lista cerrada con las 5 ciudades de los hoteles. Se buscan
+  en el mensaje normalizado y se devuelven bien escritas (`"Bilbao"`).
+- `fechas`: dos formas, "del N al M de MES" y "el N de MES" (un solo día).
+  El año es el de la próxima vez que llega la fecha de **fin**, y el día de
+  hoy cuenta como "no pasado". `hoy` es un parámetro opcional.
+- `nombre`: la regex de la D3, sin `re.IGNORECASE`. La mayúscula opcional
+  va solo en `[Ss]oy` y `[Mm]e llamo`.
+
+**Motivo.**
+- Lista cerrada: el huésped pregunta por el tiempo en su destino, que es una
+  ciudad con hotel. Si la ciudad no está en la lista, la función devuelve
+  `None` y el nodo usa `ultima_reserva` o la pide, en lugar de mandar a la
+  API un nombre equivocado (el mismo criterio que la D2).
+- Año de la fecha de fin: "del 2 al 5 de enero", dicho el 26 de diciembre,
+  es el enero siguiente. Una estancia que ya ha empezado ("del 20 al 23"
+  dicho el 21) es la de este año.
+- `hoy` como parámetro: los tests fijan el día sin `monkeypatch` y no
+  dependen de cuándo se ejecutan. Los nodos llaman a la función sin él.
+- Sin `re.IGNORECASE`: también haría que `[A-ZÁÉÍÓÚÑ]` aceptara
+  minúsculas, y "Soy de Sevilla" daría el nombre "de".
+
+**Descartado.**
+- Ciudad con una regex del tipo "en <Mayúscula>": "¿Lloverá en Navidad?"
+  daría `Navidad`, y no cubre nombres de varias palabras ("A Coruña").
+- Usar siempre el año actual: "del 2 al 5 de enero", dicho en diciembre,
+  daría un enero ya pasado.
+- Calcular el año a partir de la fecha de inicio: una estancia que ya ha
+  empezado se iría al año siguiente.
+- Extraer los datos con el LLM: por la D2.
+
+**Consecuencias.**
+- "¿Qué tiempo hace en Málaga?" no encuentra ciudad. Una ciudad nueva en la
+  cadena se añade a `CIUDADES` y a `hoteles.txt`.
+- Un rango que cruza de mes ("del 30 de diciembre al 2 de enero") devuelve
+  `None`, igual que las fechas relativas (D8).
+- El 29 de febrero solo se reconoce si el año que toca es bisiesto.
+- Si el mensaje trae una fecha con año antes que el número ("el 20/12/2026,
+  reserva 4821"), `numero_reserva` devuelve `"2026"`.
+- Si la estancia ya ha empezado, `desde` es una fecha pasada y el servidor
+  responde con el error 3 (fuera de rango). Se revisa en la 3.3: el nodo
+  `tiempo` puede usar hoy como `desde`.
+- Lo cubren 33 casos de `test_router.py`. Cuatro mutaciones (`re.IGNORECASE`,
+  `>` en vez de `>=`, el año a partir de la fecha de inicio y el año fijo)
+  hacen fallar al menos un test cada una.
